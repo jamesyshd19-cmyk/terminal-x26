@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live reader · OnCue</title>
+  <link rel="stylesheet" href="./reader.css">
+  <script type="module" src="./reader.js"></script>
+</head>
+<body>
+  <header><strong>OnCue</strong><span>Live reader</span><small id="connection" role="status">Connecting…</small></header>
+  <main>
+    <div class="settings" aria-label="Reading preferences" role="group">
+      <label>Text size <select id="scale"><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option></select></label>
+      <label><input type="checkbox" id="contrast"> High contrast</label>
+    </div>
+    <p id="notice" class="sr" role="status" aria-atomic="true"></p>
+    <article id="slide" aria-label="Current slide"><h1>Waiting for the first slide</h1></article>
+    <section id="compare" hidden aria-label="Attendance comparison">
+      <div class="actions"><button id="pin">Pin baseline</button><button id="clear" hidden>Clear baseline</button></div>
+      <p id="baseline"></p>
+      <details id="scenario" hidden><summary>Explore a what-if</summary>
+        <form id="assumptions">
+          <label>Group <select id="group"></select></label>
+          <label>Additional registrations <input id="extra" type="number" min="0" step="1" value="10" required></label>
+          <label>Of those, how many check in? <input id="arrive" type="number" min="0" step="1" value="0" required></label>
+        </form>
+        <p id="projection" role="status"></p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

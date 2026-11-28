@@ -1,0 +1,413 @@
+/* Diagrams. Colours come from the presentation style's variables. */
+.slide-diagram .slide-main {
+  overflow: visible;
+}
+
+.diagram {
+  position: relative;
+  flex: 1 1 auto !important;
+  min-height: 0;
+  margin-top: 26px;
+  width: 1088px;
+  max-height: 392px;
+  height: 392px;
+  --dg-label: 24px;
+  --dg-detail: 17px;
+}
+
+.diagram.count-5 {
+  --dg-label: 21px;
+  --dg-detail: 15px;
+}
+
+.diagram.count-6 {
+  --dg-label: 19px;
+  --dg-detail: 14px;
+}
+
+.dg-node {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--ivory-deep);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink);
+  min-width: 0;
+}
+
+.dg-text {
+  min-width: 0;
+}
+
+.dg-label {
+  font-size: var(--dg-label);
+  line-height: 1.18;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+
+.dg-detail {
+  margin-top: 5px;
+  font-size: var(--dg-detail);
+  line-height: 1.3;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.dg-num {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--ivory);
+  font-size: 16px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.is-new {
+  animation: dg-in 380ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes dg-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ── Flow: steps left to right ── */
+.dg-row {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  padding: 70px 0 90px;
+}
+
+.dg-row .dg-node {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: flex-start;
+}
+
+.dg-arrow {
+  flex: none;
+  width: 34px;
+  position: relative;
+  align-self: center;
+  height: 3px;
+  margin: 0 6px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.dg-arrow::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-top: 3px solid var(--accent);
+  border-right: 3px solid var(--accent);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.diagram.count-5 .dg-arrow,
+.diagram.count-6 .dg-arrow {
+  width: 20px;
+  margin: 0 4px;
+}
+
+.diagram.count-5 .dg-node,
+.diagram.count-6 .dg-node {
+  padding: 13px 13px;
+}
+
+/* ── Timeline ── */
+.dg-timeline {
+  position: relative;
+  display: flex;
+  height: 100%;
+  padding: 56px 0 40px;
+}
+
+.dg-timeline::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 126px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent-muted);
+}
+
+.dg-stop {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 10px;
+  min-width: 0;
+}
+
+.dg-when {
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  font-size: calc(var(--dg-label) + 4px);
+  line-height: 1.1;
+  font-weight: 750;
+  color: var(--accent);
+  letter-spacing: -0.015em;
+}
+
+.dg-dot {
+  position: relative;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  margin: 7px 0 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 6px var(--ivory);
+}
+
+.dg-what {
+  font-size: calc(var(--dg-detail) + 5px);
+  line-height: 1.28;
+  font-weight: 550;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ── Pyramid: narrow at the top ── */
+.dg-pyramid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.dg-level {
+  flex: 1 1 0;
+  max-height: 84px;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 22px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--ivory);
+  text-align: center;
+}
+
+.dg-level:nth-child(n + 2) {
+  background: color-mix(in srgb, var(--accent) 78%, var(--ivory));
+}
+
+.dg-level:nth-child(n + 3) {
+  background: color-mix(in srgb, var(--accent) 58%, var(--ivory));
+}
+
+.dg-level:nth-child(n + 4) {
+  background: color-mix(in srgb, var(--accent) 40%, var(--ivory));
+  color: var(--ink);
+}
+
+.dg-level:nth-child(n + 5) {
+  background: color-mix(in srgb, var(--accent) 24%, var(--ivory));
+  color: var(--ink);
+}
+
+.dg-level .dg-detail {
+  margin-top: 0;
+  color: inherit;
+  opacity: 0.82;
+}
+
+/* ── Versus: two sides ── */
+.dg-versus {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  gap: 18px;
+  height: 100%;
+  align-items: stretch;
+}
+
+.dg-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--ivory-deep);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.dg-side:last-child {
+  box-shadow: inset 0 0 0 2.5px var(--accent);
+}
+
+.dg-side-title {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  padding-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.dg-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.dg-side .dg-node {
+  padding: 0 0 0 20px;
+  background: none;
+  box-shadow: none;
+  position: relative;
+  border-radius: 0;
+}
+
+.dg-side .dg-node::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.dg-vs {
+  align-self: center;
+  justify-self: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--ivory);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* ── Cycle and hub: ideas placed around a centre ── */
+.dg-radial {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.dg-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dg-ring {
+  fill: none;
+  stroke: var(--accent-muted);
+  stroke-width: 4;
+}
+
+.dg-head {
+  fill: var(--accent);
+}
+
+.dg-spoke {
+  stroke: var(--accent-muted);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.dg-placed {
+  position: absolute;
+  width: 230px;
+  transform: translate(-50%, -50%);
+  background: var(--ivory);
+  box-shadow: inset 0 0 0 2px var(--accent-muted), 0 10px 24px -18px rgba(0, 0, 0, 0.5);
+  align-items: center;
+  padding: 12px 14px;
+}
+
+.dg-placed.is-new {
+  animation-name: dg-pop;
+}
+
+@keyframes dg-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.diagram.count-5 .dg-placed,
+.diagram.count-6 .dg-placed {
+  width: 204px;
+  padding: 10px 12px;
+}
+
+.dg-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 250px;
+  min-width: 150px;
+  padding: 18px 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--ivory);
+  text-align: center;
+  font-size: 25px;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.dg-center-quiet {
+  background: none;
+  color: var(--accent);
+  font-size: 23px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-new,
+  .dg-placed.is-new {
+    animation: none;
+  }
+}
+

@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnCue</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="/web/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/app.css">
+<link rel="stylesheet" href="/web/diagram.css">
+<link rel="stylesheet" href="/web/look.css">
+</head>
+<body class="audience">
+<div class="audience-frame"><div class="oncue-stage" id="stage"></div></div>
+<div class="present-start" id="start" hidden>
+  <h1>OnCue</h1>
+  <p>Just talk. Your slides follow what you say.</p>
+  <button type="button" id="start-listening">Start</button>
+  <p class="present-note" id="start-note" hidden></p>
+</div>
+<div class="listen-light" id="light" aria-hidden="true"></div>
+<script type="module">
+import { fitStage, createSlideView, connectSnapshots, applyBackdrop } from '/web/slide.js';
+
+const stage = document.getElementById('stage');
+fitStage(stage);
+const view = createSlideView(stage);
+
+// Errors and connection state are never shown here: the last frame simply stays up.
+// The style applies to the whole presentation; ?style=<name> forces one (used with fixtures).
+const forcedStyle = new URLSearchParams(location.search).get('style');
+connectSnapshots({
+  onSnapshot: (snapshot) => {
+    document.body.dataset.style = forcedStyle || snapshot.style || 'paper';
+    applyBackdrop(document.body, snapshot.backdrop); // adjust_slide: a background colour or photo
+    view.show(slideToShow(snapshot));
+    noteSnapshot(snapshot);
+  },
+});
+
+// ── Voice comes through VoiceOS ──
+// This page does not listen. The presenter holds VoiceOS's Agent key
+// (Control + Option), speaks, and lets go; VoiceOS works out what was meant and
+// calls OnCue, and the new slide arrives here. The page only shows a status dot:
+//   green = ready, not being talked to
+//   red   = the Agent key is held: VoiceOS is listening
+//   blue  = VoiceOS / OnCue is working on what was said
+const params = new URLSearchParams(location.search);
+const startPanel = document.getElementById('start');
+const light = document.getElementById('light');
+const active = params.get('fixture') === null && params.get('listen') !== '0';
+
+const setLight = (state) => {
+  light.className = `listen-light${state ? ` is-${state}` : ''}`;
+};
+
+/**
+ * What to put on screen for a snapshot. While OnCue is looking something up
+ * the audience sees it straight away: the title of the slide that is coming,
+ * or a placeholder on the current slide where the figure or photos will land.
+ */
+function slideToShow(snapshot) {
+  const slide = snapshot.slide ?? null;
+  const pending = snapshot.pending;
+  if (!pending) return slide;
+  if (pending.target === 'slide' && slide) return { ...slide, pending };
+  return {
+    slideId: `pending:${pending.what}:${pending.label}`,
+    kind: 'pending',
+    blocks: [{ id: 'headline', text: pending.label || 'One moment', marks: [] }],
+    pending,
+  };
+}
+
+let looking = false; // a lookup is in progress
+let talking = false; // Control + Option are both down
+let thinkingTimer = null;
+let seenLog = null; // id of the newest log entry we have seen
+
+/** The dot, from what is going on: blue = working, red = being listened to, green = ready. */
+function refresh() {
+  if (pendingHear > 0 || looking) setLight('think');
+  else if (talking) setLight('talk');
+  else setLight('idle');
+}
+
+function settle() {
+  clearTimeout(thinkingTimer);
+  thinkingTimer = null;
+  refresh();
+}
+
+// ── Listening through the browser microphone (after a double-tap) ──
+// Chrome turns speech into text; each finished sentence goes to the local OnCue
+// server, which decides what it means and updates the slide. Nothing is sent
+// until a sentence is finished, and nothing at all unless listening was started.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let listening = false;
+let pendingHear = 0; // sentences sent and not yet dealt with
+let onMicBlocked = () => {};
+
+async function hear(text) {
+  pendingHear += 1;
+  refresh();
+  try {
+    await fetch('/api/hear', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+  } catch {
+    // the slide simply does not change
+  } finally {
+    pendingHear -= 1;
+    refresh();
+  }
+}
+
+function openRecognition() {
+  const session = new Recognition();
+  session.continuous = true;
+  session.interimResults = true;
+  session.lang = params.get('lang') || navigator.language || 'en-US';
+  session.onresult = (event) => {
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const result = event.results[i];
+      if (!result.isFinal) continue;
+      const text = result[0].transcript.trim();
+      if (text) hear(text);
+    }
+  };
+  session.onerror = (event) => {
+    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      listening = false;
+      onMicBlocked();
+    }
+  };
+  // Chrome closes a session after a long pause or about a minute; reopen while listening.
+  session.onend = () => {
+    if (!listening || recognition !== session) return;
+    setTimeout(() => {
+      if (listening && recognition === session) openRecognition();
+    }, 200);
+  };
+  recognition = session;
+  try {
+    session.start();
+  } catch {
+    // start() throws if called twice; the session is already running
+  }
+}
+
+function startListening() {
+  if (!Recognition) return false;
+  if (listening) return true;
+  listening = true;
+  openRecognition();
+  return true;
+}
+
+/** Stop listening. stop() still delivers the sentence that was being spoken. */
+function stopListening() {
+  listening = false;
+  try {
+    recognition?.stop();
+  } catch {
+    // already stopped
+  }
+}
+
+function startThinking() {
+  setLight('think');
+  clearTimeout(thinkingTimer);
+  // VoiceOS can take a while; if nothing arrives, stop claiming to think.
+  thinkingTimer = setTimeout(settle, 30000);
+}
+
+/** Called for every snapshot: a new log entry means the cue has been dealt with. */
+function noteSnapshot(snapshot) {
+  if (!active) return;
+  // blue for as long as something is being looked up
+  const wasLooking = looking;
+  looking = Boolean(snapshot.pending);
+  if (looking) setLight('think');
+  const last = Array.isArray(snapshot.log) && snapshot.log.length ? snapshot.log[snapshot.log.length - 1] : null;
+  const id = last ? `${last.actionId}|${last.at}` : '';
+  if (seenLog === null) {
+    seenLog = id; // the first snapshot only sets the baseline
+    return;
+  }
+  if (id !== seenLog) {
+    seenLog = id;
+    if (!looking) settle();
+  } else if (wasLooking && !looking) {
+    settle();
+  }
+}
+
+function goFullscreen() {
+  document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+if (active) {
+  setLight('idle');
+  startPanel.hidden = false;
+  startPanel.querySelector('p').textContent =
+    'Double-tap the right Option key and just talk: the slides follow you. Press right Option once when you are done. Or hold Control + Option for a single request to VoiceOS.';
+  const note = document.getElementById('start-note');
+  document.getElementById('start-listening').addEventListener('click', () => {
+    startPanel.hidden = true;
+    goFullscreen();
+  });
+
+  // Two ways to speak:
+  //  - HOLD Control + Option (left side): VoiceOS listens for one request. This page
+  //    only shows the dot for it.
+  //  - DOUBLE-TAP the RIGHT Option key: THIS PAGE listens through the microphone and
+  //    keeps listening, updating the slide each time you finish a sentence, until you
+  //    press Right Option once more.
+  // The two cannot share keys: VoiceOS reacts to every tap of its own shortcut (it opens
+  // its text box and takes the keyboard), and it ignores the right-hand keys entirely.
+  let handsFree = false;
+  let lastRightTapAt = 0;
+
+  const startHandsFree = () => {
+    if (!startListening()) {
+      note.hidden = false;
+      note.textContent = 'This browser has no speech recognition. Open this page in Google Chrome.';
+      startPanel.hidden = false;
+      return;
+    }
+    handsFree = true;
+    talking = true;
+    clearTimeout(thinkingTimer);
+    refresh();
+  };
+  const stopHandsFree = () => {
+    handsFree = false;
+    talking = false;
+    stopListening(); // the sentence in progress, if any, is still delivered
+    setLight('think');
+    clearTimeout(thinkingTimer);
+    thinkingTimer = setTimeout(settle, 1500); // then green, unless something is still being worked on
+  };
+  onMicBlocked = () => {
+    handsFree = false;
+    talking = false;
+    setLight('off');
+    note.hidden = false;
+    note.textContent = 'The microphone is blocked for this page. Allow it in the address bar, then double-tap Right Option again.';
+    startPanel.hidden = false;
+  };
+
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'AltRight' || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return; // part of some other shortcut
+    startPanel.hidden = true;
+    const now = Date.now();
+    if (handsFree) {
+      stopHandsFree(); // one press ends it
+      lastRightTapAt = 0;
+    } else if (now - lastRightTapAt < 500) {
+      startHandsFree(); // second tap of a double-tap
+      lastRightTapAt = 0;
+    } else {
+      lastRightTapAt = now;
+    }
+  });
+
+  // The dot for a VoiceOS request: red while left Control + Option are held, blue after.
+  let down = false;
+  const update = (event) => {
+    const held = event.ctrlKey && event.altKey;
+    if (held && !down) {
+      down = true;
+      if (handsFree) return; // already listening; the dot stays as it is
+      startPanel.hidden = true;
+      clearTimeout(thinkingTimer);
+      talking = true;
+      refresh();
+    } else if (!held && down) {
+      down = false;
+      if (handsFree) return;
+      talking = false;
+      startThinking();
+    }
+  };
+  window.addEventListener('keydown', update);
+  window.addEventListener('keyup', update);
+  // If the window loses focus while the keys are down we will not see them released.
+  window.addEventListener('blur', () => {
+    if (down) {
+      down = false;
+      if (!handsFree) {
+        talking = false;
+        startThinking();
+      }
+    }
+  });
+}
+
+// Hide the cursor after a few seconds without movement.
+let idle = null;
+const wake = () => {
+  document.body.classList.remove('is-idle');
+  clearTimeout(idle);
+  idle = setTimeout(() => document.body.classList.add('is-idle'), 2500);
+};
+window.addEventListener('mousemove', wake);
+window.addEventListener('mousedown', wake);
+wake();
+</script>
+</body>
+</html>

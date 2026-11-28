@@ -1,0 +1,2 @@
+InterVariable.woff2 is Inter 4.x by Rasmus Andersson, licensed under the SIL Open Font License 1.1; source: https://rsms.me/inter/ (https://github.com/rsms/inter).
+The full license and copyright notice accompany the font in OFL.txt.

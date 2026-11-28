@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnCue — Presenter</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="/web/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/app.css">
+<link rel="stylesheet" href="/web/diagram.css">
+<link rel="stylesheet" href="/web/look.css">
+<style>
+  /* Voice only: this page is now a read-only log of what was heard and done. */
+  section[aria-label="Controls"], section[aria-label="Things to say"], #open-audience { display: none !important; }
+</style>
+</head>
+<body class="presenter">
+
+<header class="p-header">
+  <div class="p-brand"><span class="p-brand-dot"></span>OnCue</div>
+  <span class="p-role">Presenter</span>
+  <div class="p-conn" id="conn" data-state="connecting" role="status">
+    <span class="p-conn-dot"></span><span id="conn-text">Connecting…</span>
+  </div>
+  <div class="p-spacer"></div>
+  <a class="btn btn-primary" id="open-audience" href="/audience" target="oncue-audience">Open audience window ↗</a>
+</header>
+
+<main class="p-layout">
+  <div class="p-col">
+
+    <section class="card" aria-label="Live slide">
+      <div class="live-head">
+        <span class="live-dot"></span>
+        <span class="live-label">Live on the audience screen</span>
+        <span class="live-rev" id="rev">revision –</span>
+      </div>
+      <div class="live-body">
+        <div class="thumb"><div class="oncue-stage" id="stage"></div></div>
+        <dl class="meta">
+          <div><dt>Topic</dt><dd id="topic" class="is-none">None yet</dd></div>
+          <div><dt>Audience</dt><dd id="audience" class="is-none">Not set</dd></div>
+          <div><dt>Written by</dt><dd id="writer" class="is-none">–</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Controls">
+      <form class="cue-form" id="cue-form" autocomplete="off">
+        <label class="cue-label" for="cue">Typed cue (not voice)<span class="aside">Enter sends it, exactly as if you had said it</span></label>
+        <div class="cue-row">
+          <input class="cue-input" id="cue" name="cue" type="text" spellcheck="false" autofocus
+            placeholder="Ask anything, e.g. &quot;What is the point of an MCP?&quot; or &quot;highlight customers&quot;">
+          <button class="btn btn-primary" id="cue-send" type="submit">Send cue</button>
+        </div>
+      </form>
+      <div class="controls">
+        <button class="btn" type="button" id="undo" data-tool="undo" disabled>Undo</button>
+        <button class="btn" type="button" id="resume" data-tool="resume" disabled>Back to lesson</button>
+        <span class="controls-sep"></span>
+        <span class="controls-group">
+        <span class="controls-label">Spotlight</span>
+        <button class="btn" type="button" data-tool="spotlight" data-move="start">Start</button>
+        <button class="btn" type="button" data-tool="spotlight" data-move="previous">← Previous</button>
+        <button class="btn" type="button" data-tool="spotlight" data-move="next">Next →</button>
+        <button class="btn" type="button" data-tool="spotlight" data-move="clear">Clear</button>
+        </span>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Private message">
+      <h2 class="card-title">Private message <span class="aside">only you see this</span></h2>
+      <div class="private" id="private" data-status="none" aria-live="polite">
+        <span class="private-icon" id="private-icon">·</span>
+        <div>
+          <div class="private-status" id="private-status"></div>
+          <div class="private-text" id="private-text">Nothing yet. What OnCue hears and does appears here.</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="p-col">
+    <section class="card" aria-label="History">
+      <h2 class="card-title">History <span class="aside" id="history-count"></span></h2>
+      <ol class="history" id="history"><li class="history-empty">No cues yet.</li></ol>
+    </section>
+
+    <section class="card" aria-label="Things to say">
+      <h2 class="card-title">Things to say <span class="aside">click one to put it in the cue box</span></h2>
+      <ul class="say-list" id="say"></ul>
+    </section>
+
+    <details class="card" id="data">
+      <summary>Data loaded <span class="aside" id="data-name"></span></summary>
+      <ul class="fields" id="fields"></ul>
+    </details>
+  </div>
+</main>
+
+<script type="module">
+import { fitStage, createSlideView, connectSnapshots, fixtureName, applyBackdrop } from '/web/slide.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+};
+
+const fixture = fixtureName();
+const stage = $('stage');
+fitStage(stage);
+const view = createSlideView(stage);
+
+/* ── Open audience window ── */
+const audienceUrl = fixture != null ? `/audience?fixture=${encodeURIComponent(fixture)}` : '/audience';
+$('open-audience').href = audienceUrl;
+$('open-audience').addEventListener('click', (event) => {
+  const win = window.open(audienceUrl, 'oncue-audience', 'popup=yes,width=1280,height=720');
+  if (win) {
+    event.preventDefault();
+    win.focus();
+  }
+});
+
+/* ── Connection status ── */
+const CONN_TEXT = { live: 'Connected', offline: 'Reconnecting…', fixture: `Fixture: ${fixture}`, connecting: 'Connecting…' };
+function setConnection(state) {
+  $('conn').dataset.state = state;
+  $('conn-text').textContent = CONN_TEXT[state] ?? state;
+}
+
+/* ── Private message ── */
+const STATUS_LABEL = {
+  applied: 'Applied',
+  needs_clarification: 'Needs you',
+  held: 'Heard, no change',
+  stale: 'Out of date',
+  failed: 'Failed',
+};
+const STATUS_ICON = { applied: '✓', needs_clarification: '?', stale: '!', failed: '!', held: '·' };
+function showPrivate(status, message) {
+  const known = status in STATUS_LABEL;
+  $('private').dataset.status = known ? status : 'none';
+  $('private-icon').textContent = STATUS_ICON[status] ?? '·';
+  $('private-status').textContent = STATUS_LABEL[status] ?? '';
+  $('private-text').textContent = message || (known ? STATUS_LABEL[status] : '');
+}
+
+/* ── History ── */
+const quote = (text) => `“${text}”`;
+function compactArgs(tool, args = {}) {
+  const a = args && typeof args === 'object' ? args : {};
+  switch (tool) {
+    case 'show_slide':
+      return [a.topic && quote(a.topic), a.audience && `for ${a.audience}`, a.focus && `focus: ${a.focus}`].filter(Boolean).join(' · ');
+    case 'format_text':
+      return [a.operation === 'clear' ? `clear ${a.mark ?? 'highlight'}` : (a.mark ?? 'highlight'), a.phrase && quote(a.phrase)].filter(Boolean).join(' ');
+    case 'spotlight':
+      return a.move ?? '';
+    case 'query_data': {
+      const filters = Array.isArray(a.filters) && a.filters.length ? a.filters.join(', ') : null;
+      return [a.metric, a.groupBy && `by ${a.groupBy}`, filters && `only ${filters}`].filter(Boolean).join(' · ');
+    }
+    default:
+      return Object.entries(a).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ');
+  }
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+function formatTime(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : timeFormat.format(date);
+}
+function formatMs(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return '';
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+}
+
+function renderHistory(log) {
+  const list = $('history');
+  const entries = Array.isArray(log) ? [...log].reverse() : [];
+  $('history-count').textContent = entries.length ? `${entries.length} ${entries.length === 1 ? 'cue' : 'cues'}, newest first` : '';
+  if (!entries.length) {
+    list.replaceChildren(el('li', 'history-empty', 'No cues yet.'));
+    return;
+  }
+  const items = entries.map((entry) => {
+    const item = el('li', 'h-item');
+    const top = el('div', 'h-top');
+    top.append(el('span', 'h-time', formatTime(entry.at)));
+    const pill = el('span', 'pill', entry.via ?? '');
+    pill.dataset.via = entry.via ?? '';
+    top.append(pill, el('span', 'h-tool', entry.tool || (entry.status === 'held' ? '(no change)' : '(not understood)')));
+    const status = el('span', 'h-status', (entry.status ?? '').replace('_', ' '));
+    status.dataset.status = entry.status ?? '';
+    top.append(status);
+    item.append(top);
+    const args = compactArgs(entry.tool, entry.args);
+    const how = entry.via === 'mic' ? 'heard' : entry.via === 'voice' ? 'said' : 'typed';
+    const said = entry.text ? `${how} ${quote(entry.text)}` : '';
+    if (said) item.append(el('div', 'h-args h-said', said));
+    if (args) item.append(el('div', 'h-args', args));
+    const msg = el('div', 'h-msg');
+    msg.append(el('span', '', entry.message ?? ''), el('span', 'h-ms', formatMs(entry.ms)));
+    item.append(msg);
+    return item;
+  });
+  list.replaceChildren(...items);
+}
+
+/* ── Snapshot → UI ── */
+let lastLogKey = null;
+function setText(id, value, emptyText) {
+  const node = $(id);
+  node.textContent = value || emptyText;
+  node.classList.toggle('is-none', !value);
+}
+
+function renderWriter(slide) {
+  const node = $('writer');
+  node.classList.remove('is-none');
+  if (!slide) {
+    node.textContent = '–';
+    node.classList.add('is-none');
+  } else if (slide.writer === 'offline') {
+    node.replaceChildren(el('span', 'badge badge-offline', 'offline template'));
+  } else if (slide.writer === 'openai') {
+    node.replaceChildren(el('span', 'badge badge-quiet', 'OpenAI'));
+  } else if (slide.writer === 'web') {
+    node.replaceChildren(el('span', 'badge badge-quiet', 'looked up on the web'));
+  } else if (slide.writer === 'caller') {
+    node.replaceChildren(el('span', 'badge badge-quiet', 'VoiceOS (wording supplied)'));
+  } else if (slide.kind === 'comparison') {
+    node.replaceChildren(el('span', 'badge badge-quiet', 'computed from data'));
+  } else {
+    node.textContent = '–';
+    node.classList.add('is-none');
+  }
+}
+
+function onSnapshot(snapshot) {
+  if (!snapshot) return;
+  view.show(snapshot.slide ?? null);
+  $('rev').textContent = `revision ${snapshot.revision}`;
+  setText('topic', snapshot.topic ?? snapshot.slide?.topic, 'None yet');
+  setText('audience', snapshot.audience ?? snapshot.slide?.audience, 'Not set');
+  renderWriter(snapshot.slide);
+  $('stage').dataset.style = snapshot.style || 'paper';
+  applyBackdrop($('stage'), snapshot.backdrop);
+  $('undo').disabled = !snapshot.canUndo;
+  $('resume').disabled = !snapshot.canResume;
+
+  const log = Array.isArray(snapshot.log) ? snapshot.log : [];
+  renderHistory(log);
+  const last = log[log.length - 1];
+  const key = last ? `${last.actionId}|${last.at}|${last.status}` : null;
+  if (last && key !== lastLogKey) showPrivate(last.status, last.message);
+  lastLogKey = key;
+
+  // dataset.fields is {metrics: [...], groups: [...], values: {column: [...]}}
+  const fields = snapshot.dataset?.fields ?? {};
+  const metrics = Array.isArray(fields.metrics) ? fields.metrics : [];
+  const groups = Array.isArray(fields.groups) ? fields.groups : [];
+  const values = fields.values && typeof fields.values === 'object' ? fields.values : {};
+  $('data-name').textContent = snapshot.dataset?.name
+    ? `${snapshot.dataset.name} · ${metrics.length} measures, ${groups.length} groups`
+    : '';
+  const pretty = (name) => String(name).replace(/_/g, ' ');
+  $('fields').replaceChildren(
+    el('li', '', `Measures: ${metrics.map(pretty).join(', ') || 'none'}`),
+    ...groups.map((group) =>
+      el('li', '', `${pretty(group)}: ${(Array.isArray(values[group]) ? values[group] : []).join(', ')}`),
+    ),
+  );
+}
+
+/* ── Sending cues and actions ── */
+async function post(path, payload) {
+  if (fixture != null) {
+    return { outcome: { status: 'none', message: 'Fixture mode: nothing is sent to a server.' } };
+  }
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => null);
+  if (!data) throw new Error(`The server answered ${res.status}.`);
+  return data;
+}
+
+function showOutcome(result) {
+  const outcome = result?.outcome ?? result;
+  if (outcome && (outcome.status || outcome.message)) showPrivate(outcome.status, outcome.message);
+}
+
+const form = $('cue-form');
+const input = $('cue');
+const send = $('cue-send');
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const text = input.value.trim();
+  if (!text || input.disabled) return;
+  input.disabled = true;
+  send.disabled = true;
+  send.textContent = 'Working…';
+  form.classList.add('is-working');
+  let sent = false;
+  try {
+    showOutcome(await post('/api/cue', { text, via: 'typed' }));
+    sent = true;
+  } catch (error) {
+    showPrivate('failed', `Could not reach OnCue. Your cue is still in the box. (${error.message})`);
+  } finally {
+    input.disabled = false;
+    send.disabled = false;
+    send.textContent = 'Send cue';
+    form.classList.remove('is-working');
+    if (sent) input.value = '';
+    input.focus();
+  }
+});
+
+for (const button of document.querySelectorAll('.controls [data-tool]')) {
+  button.addEventListener('click', async () => {
+    if (button.dataset.busy) return;
+    button.dataset.busy = '1';
+    const args = button.dataset.move ? { move: button.dataset.move } : {};
+    try {
+      showOutcome(await post('/api/action', { actionId: crypto.randomUUID(), tool: button.dataset.tool, args, via: 'typed' }));
+    } catch (error) {
+      showPrivate('failed', `Could not reach OnCue. (${error.message})`);
+    } finally {
+      delete button.dataset.busy;
+    }
+  });
+}
+
+/* ── Things to say: one example per tool ── */
+const SAY = [
+  ['show_slide', 'What is marketing, for fourth graders?'],
+  ['format_text', 'Highlight customers'],
+  ['spotlight', 'Next sentence'],
+  ['query_data', 'Compare no-shows for free and paid tickets'],
+  ['quick_stat', 'Look up how tall the CN Tower is'],
+  ['undo', 'Undo that'],
+  ['resume', 'Back to the lesson'],
+];
+$('say').replaceChildren(
+  ...SAY.map(([tool, text]) => {
+    const item = el('li');
+    const button = el('button', 'say-item');
+    button.type = 'button';
+    button.append(el('span', 'say-tool', tool), el('span', 'say-text', quote(text)));
+    button.addEventListener('click', () => {
+      input.value = text;
+      input.focus();
+    });
+    item.append(button);
+    return item;
+  }),
+);
+
+connectSnapshots({ onSnapshot, onStatus: setConnection });
+</script>
+</body>
+</html>

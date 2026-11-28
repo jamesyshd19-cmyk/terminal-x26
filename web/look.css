@@ -1,0 +1,522 @@
+/* OnCue — adjust_slide: the presentation background (snapshot.backdrop) and the
+   per-slide layout (slide.look). Loaded after app.css and diagram.css, so these
+   rules win over the six presentation styles. */
+
+/* ───────────────────────── Background colour ─────────────────────────
+   web/slide.js applyBackdrop() sets data-backdrop-ink and --backdrop on the page
+   (audience) or on the stage (presenter thumbnail). Every style's colours are
+   re-derived from that one colour; type and shapes stay the style's own. */
+[data-backdrop-ink] {
+  --ivory: var(--backdrop, #14171d);
+  --ivory-deep: color-mix(in srgb, var(--ivory) 86%, var(--ink));
+  --line: color-mix(in srgb, var(--ivory) 76%, var(--ink));
+  --card: var(--ivory-deep);
+}
+
+[data-backdrop-ink="light"] {
+  --ink: #ffffff;
+  --ink-soft: color-mix(in srgb, #ffffff 82%, var(--ivory));
+  --ink-faint: color-mix(in srgb, #ffffff 66%, var(--ivory));
+  --accent: color-mix(in srgb, #ffffff 86%, var(--ivory));
+  --accent-muted: color-mix(in srgb, #ffffff 34%, var(--ivory));
+  --highlight: #ffd84d;
+}
+
+[data-backdrop-ink="dark"] {
+  --ink: #14161a;
+  --ink-soft: color-mix(in srgb, #14161a 76%, var(--ivory));
+  --ink-faint: color-mix(in srgb, #14161a 62%, var(--ivory));
+  --accent: color-mix(in srgb, #14161a 88%, var(--ivory));
+  --accent-muted: color-mix(in srgb, #14161a 30%, var(--ivory));
+  --highlight: #ffe08a;
+}
+
+[data-backdrop-ink="dark"][data-backdrop-marker="invert"] {
+  --highlight: #14161a;
+}
+
+/* The letterbox around the 16:9 canvas follows the background. */
+html:has(body.audience[data-backdrop-ink]),
+body.audience[data-backdrop-ink] {
+  background: var(--ivory);
+}
+
+[data-backdrop-ink] .slide {
+  --highlight-ink: #14161a;
+  --bar-quiet: var(--accent-muted);
+  background: var(--ivory);
+  color: var(--ink);
+}
+
+[data-backdrop-ink][data-backdrop-marker="invert"] .slide {
+  --highlight-ink: var(--ivory);
+}
+
+/* Parts the styles colour by hand follow the background instead. */
+[data-backdrop-ink] .slide .slide-example {
+  background: var(--ivory-deep);
+  box-shadow: none;
+}
+[data-backdrop-ink] .slide .slide-body .mark-bold {
+  color: inherit;
+}
+[data-backdrop-ink] .slide .slide-rule,
+[data-backdrop-ink] .slide .slide-point::before,
+[data-backdrop-ink] .slide .bar.is-lead {
+  background: var(--accent);
+}
+[data-backdrop-ink] .slide .bar {
+  background: var(--bar-quiet);
+}
+[data-backdrop-ink][data-style="bold"] .slide .bar {
+  box-shadow: inset 0 0 0 4px var(--ink);
+}
+[data-backdrop-ink][data-style="bold"] .slide .slide-figure img {
+  box-shadow: 10px 10px 0 color-mix(in srgb, var(--ink) 85%, var(--ivory));
+}
+[data-backdrop-ink] .slide .stat-value {
+  background: none;
+  color: var(--accent);
+  -webkit-text-fill-color: currentColor;
+  text-shadow: none;
+}
+[data-backdrop-ink] .slide.has-callout .stat-hero,
+[data-backdrop-ink] .slide.has-callout .stat-label {
+  border-image: none;
+}
+[data-backdrop-ink][data-style="fresh"] .slide.has-callout .stat-hero,
+[data-backdrop-ink][data-style="fresh"] .slide.has-callout .stat-label {
+  background: var(--ivory-deep);
+}
+[data-backdrop-ink] .slide .chart-axis {
+  border-top-color: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+[data-backdrop-ink] .slide .chart-tick::before {
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+[data-backdrop-ink] .slide .slide-brand-dot {
+  opacity: 1;
+}
+[data-backdrop-ink] .slide .slide-figure img,
+[data-backdrop-ink] .slide .gallery-frame {
+  background: var(--ivory-deep);
+}
+/* The line/bar graph is drawn in dark ink on a clear canvas. */
+[data-backdrop-ink="light"] .slide .series-plot {
+  filter: invert(1) hue-rotate(180deg) brightness(1.2);
+}
+[data-backdrop-ink="dark"] .slide .series-plot {
+  filter: none;
+}
+/* Pyramid levels fade toward the background; keep their labels readable on any colour. */
+[data-backdrop-ink] .slide .dg-level:nth-child(n + 3) {
+  color: var(--ivory);
+  background: color-mix(in srgb, var(--accent) 66%, var(--ivory));
+}
+[data-backdrop-ink] .slide .dg-level:nth-child(n + 4) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 30%, var(--ivory));
+}
+[data-backdrop-ink] .slide .dg-level:nth-child(n + 5) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 18%, var(--ivory));
+}
+
+/* ───────────────────────── Background photo ─────────────────────────
+   Full-bleed behind every slide, under a dark scrim, with light text. */
+[data-backdrop-kind="image"] {
+  --ivory: #14171d;
+  --ivory-deep: rgba(8, 10, 14, 0.5);
+  --line: rgba(255, 255, 255, 0.28);
+  --accent: #ffffff;
+  --accent-muted: rgba(255, 255, 255, 0.4);
+  --ink-soft: rgba(255, 255, 255, 0.86);
+  --ink-faint: rgba(255, 255, 255, 0.7);
+}
+html:has(body.audience[data-backdrop-kind="image"]),
+body.audience[data-backdrop-kind="image"] {
+  background: #07080b;
+}
+[data-backdrop-kind="image"] .oncue-stage,
+[data-backdrop-kind="image"] .oncue-layer {
+  background: #14171d;
+}
+[data-backdrop-kind="image"] .slide {
+  background:
+    linear-gradient(180deg, rgba(8, 10, 14, 0.62) 0%, rgba(8, 10, 14, 0.48) 45%, rgba(8, 10, 14, 0.68) 100%),
+    var(--backdrop-image) center / cover no-repeat,
+    #14171d;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 18px rgba(0, 0, 0, 0.35);
+}
+[data-backdrop-kind="image"] .slide .mark-highlight {
+  text-shadow: none;
+}
+[data-backdrop-kind="image"] .slide::after {
+  content: var(--backdrop-credit, "");
+  position: absolute;
+  right: 96px;
+  bottom: 12px;
+  font-size: 12px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.62);
+  text-shadow: none;
+  pointer-events: none;
+}
+[data-backdrop-kind="image"] .slide .slide-example {
+  background: rgba(8, 10, 14, 0.5);
+}
+/* The slide's own photos are framed, so they never read as part of the background. */
+[data-backdrop-kind="image"] .slide .slide-figure img {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 22px 44px -18px rgba(0, 0, 0, 0.9);
+}
+[data-backdrop-kind="image"] .slide .dg-node,
+[data-backdrop-kind="image"] .slide .dg-card {
+  backdrop-filter: blur(6px);
+}
+
+/* ───────────────────────── Text alignment ───────────────────────── */
+.slide [data-align="center"] {
+  align-self: center;
+  text-align: center;
+}
+.slide [data-align="right"] {
+  align-self: flex-end;
+  text-align: right;
+}
+.slide [data-align="left"] {
+  align-self: flex-start;
+  text-align: left;
+}
+.slide .slide-points[data-align="center"] {
+  align-items: center;
+}
+.slide .slide-points[data-align="right"] {
+  align-items: flex-end;
+}
+.slide .slide-example[data-align="right"] {
+  border-left-width: 0;
+  border-right: 5px solid var(--accent);
+  border-radius: 10px 0 0 10px;
+  padding-left: 30px;
+  padding-right: 28px;
+}
+/* A full-slide figure follows its title. */
+.slide-stat:has(.slide-headline[data-align="center"]) .stat-hero {
+  justify-content: center;
+}
+.slide-stat:has(.slide-headline[data-align="center"]) .stat-label {
+  align-self: center;
+  text-align: center;
+}
+.slide-stat:has(.slide-headline[data-align="right"]) .stat-hero {
+  justify-content: flex-end;
+}
+.slide-stat:has(.slide-headline[data-align="right"]) .stat-label {
+  align-self: flex-end;
+  text-align: right;
+}
+
+/* ───────────────────────── Text position (top / middle / bottom) ─────────────────────────
+   Spacers that soak up free room and collapse to nothing when the text needs it,
+   so fitSlide still sees an overflow. */
+.slide[data-vertical] .slide-main::before,
+.slide[data-vertical="middle"] .slide-main::after {
+  content: "";
+  flex: 1 1 0px;
+  min-height: 0;
+}
+
+/* ───────────────────────── Photo placement and size ─────────────────────────
+   data-imgpos: auto (the style's own side) | left | right | center | top | bottom
+   data-imgsize: small | large (medium is the default) */
+.slide.has-image[data-imgpos] {
+  --img-w: 400px;
+  --img-h: 500px;
+  --band-h: 200px;
+  --center-h: 230px;
+}
+.slide.has-image[data-imgpos][data-imgsize="small"] {
+  --img-w: 280px;
+  --img-h: 350px;
+  --band-h: 140px;
+  --center-h: 170px;
+}
+.slide.has-image[data-imgpos][data-imgsize="large"] {
+  --img-w: 520px;
+  --img-h: 500px;
+  --band-h: 260px;
+  --center-h: 310px;
+}
+
+/* Every placed photo: sized by its figure, one weight per photo. */
+.slide.has-image[data-imgpos] .slide-figures {
+  gap: 12px;
+}
+.slide.has-image[data-imgpos] .slide-figures .slide-figure {
+  --w: 1;
+  flex: var(--w) 1 0px;
+  min-width: 0;
+  min-height: 0;
+}
+.slide.has-image[data-imgpos] .slide-figures .slide-figure[data-size="small"] {
+  --w: 0.6;
+}
+.slide.has-image[data-imgpos] .slide-figures .slide-figure[data-size="large"] {
+  --w: 1.8;
+}
+.slide.has-image[data-imgpos] .slide-figures .slide-figure img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Column on the right (also "auto" outside the editorial style). */
+.slide.has-image[data-imgpos="auto"] .slide-main,
+.slide.has-image[data-imgpos="right"] .slide-main {
+  padding-left: 0;
+  padding-right: calc(var(--img-w) + 52px);
+}
+.slide.has-image[data-imgpos="auto"] .slide-figures,
+.slide.has-image[data-imgpos="right"] .slide-figures,
+.slide.has-image[data-imgpos="left"] .slide-figures {
+  top: 64px;
+  left: auto;
+  right: 80px;
+  width: var(--img-w);
+  height: calc(var(--img-h) + 30px);
+}
+.slide.has-image[data-imgpos="right"] .slide-foot {
+  padding-left: 0;
+}
+.slide.has-image[data-imgpos] .slide-figures .figure-credit {
+  flex: none;
+}
+
+/* Column on the left (also "auto" in the editorial style). */
+.slide.has-image[data-imgpos="left"] .slide-main,
+[data-style="editorial"] .slide.has-image[data-imgpos="auto"] .slide-main {
+  padding-right: 0;
+  padding-left: calc(var(--img-w) + 52px);
+}
+.slide.has-image[data-imgpos="left"] .slide-figures,
+[data-style="editorial"] .slide.has-image[data-imgpos="auto"] .slide-figures {
+  right: auto;
+  left: 96px;
+}
+.slide.has-image[data-imgpos="left"] .slide-foot,
+[data-style="editorial"] .slide.has-image[data-imgpos="auto"] .slide-foot {
+  padding-left: calc(var(--img-w) + 52px);
+}
+
+/* A band across the top or along the bottom. */
+.slide.has-image[data-imgpos="top"] .slide-main,
+.slide.has-image[data-imgpos="bottom"] .slide-main,
+.slide.has-image[data-imgpos="center"] .slide-main {
+  padding-left: 0;
+  padding-right: 0;
+}
+.slide.has-image[data-imgpos="top"] .slide-foot,
+.slide.has-image[data-imgpos="bottom"] .slide-foot,
+.slide.has-image[data-imgpos="center"] .slide-foot {
+  padding-left: 0;
+}
+.slide.has-image[data-imgpos="top"] .slide-figures,
+.slide.has-image[data-imgpos="bottom"] .slide-figures {
+  left: 96px;
+  right: 96px;
+  width: auto;
+  height: var(--band-h);
+  flex-direction: row;
+  gap: 16px;
+}
+.slide.has-image[data-imgpos="top"] .slide-figures {
+  top: 44px;
+}
+.slide.has-image[data-imgpos="top"] .slide-main {
+  padding-top: calc(var(--band-h) + 6px);
+}
+.slide.has-image[data-imgpos="bottom"] .slide-figures {
+  top: auto;
+  bottom: 86px;
+}
+.slide.has-image[data-imgpos="bottom"] .slide-main {
+  padding-bottom: calc(var(--band-h) + 26px);
+}
+.slide.has-image[data-imgpos="top"] .slide-figure img,
+.slide.has-image[data-imgpos="bottom"] .slide-figure img {
+  object-position: center 42%;
+}
+
+/* In the center: the photos are the main visual, under the title, text below. */
+.slide.has-image[data-imgpos="center"] .slide-figures {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  width: 100%;
+  height: var(--center-h);
+  margin-top: calc(26px * var(--fit));
+  flex-direction: row;
+  justify-content: center;
+  gap: 18px;
+}
+.slide.has-image[data-imgpos="center"] .slide-figures .slide-figure {
+  flex: 0 1 auto;
+  height: 100%;
+}
+.slide.has-image[data-imgpos="center"] .slide-figures .slide-figure[data-size="small"] {
+  height: 70%;
+  align-self: center;
+}
+.slide.has-image[data-imgpos="center"] .slide-figures .slide-figure img {
+  width: auto;
+  max-width: 100%;
+  min-width: 120px;
+}
+.slide.has-image[data-imgpos="center"] .slide-figures.count-2 .slide-figure,
+.slide.has-image[data-imgpos="center"] .slide-figures.count-3 .slide-figure {
+  flex: var(--w) 1 0px;
+  max-width: calc(var(--center-h) * 1.6);
+}
+.slide.has-image[data-imgpos="center"] .slide-figures.count-2 .slide-figure img,
+.slide.has-image[data-imgpos="center"] .slide-figures.count-3 .slide-figure img {
+  width: 100%;
+}
+.slide.has-image[data-imgpos="center"] .slide-body {
+  margin-top: calc(14px + 16px * var(--fit));
+  font-size: calc(30px * var(--fit));
+}
+.slide.has-image[data-imgpos="center"] .slide-example {
+  margin-top: calc(22px * var(--fit));
+}
+.slide.has-image[data-imgpos="center"][data-imgsize="large"] .slide-example {
+  display: none; /* the photo takes the example's room */
+}
+/* With the photo in the middle, text that was not aligned by hand is centred too. */
+.slide.has-image[data-imgpos="center"] .slide-main > :is(.slide-rule, .slide-headline, .slide-body, .slide-example):not([data-align]) {
+  align-self: center;
+  text-align: center;
+}
+.slide.has-image[data-imgpos="center"] .slide-points:not([data-align]) {
+  align-self: center;
+}
+
+/* The credit sits on the photo in a band or in the center. */
+.slide.has-image:is([data-imgpos="top"], [data-imgpos="bottom"], [data-imgpos="center"]) .figure-credit {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  margin: 0;
+  max-width: 60%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: var(--font);
+  font-style: normal;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(8, 10, 14, 0.55);
+  text-shadow: none;
+}
+.slide.has-image[data-imgpos="center"] .figure-credit {
+  right: 0;
+  bottom: -22px;
+  padding: 0;
+  background: none;
+  color: var(--ink-faint);
+}
+
+/* The sunset prints are not tilted where photos share a row. */
+[data-style="sunset"] .slide.has-image:is([data-imgpos="top"], [data-imgpos="bottom"], [data-imgpos="center"]) .slide-figures .slide-figure img {
+  transform: none; /* a tilted photo inside the text flow would also read as overflow to fitSlide */
+}
+
+/* The pinned left/right gallery can be resized (it cannot be moved). */
+.slide[data-gallery-size="small"] .slide-gallery {
+  flex-basis: 214px;
+}
+.slide[data-gallery-size="small"] .gallery-frame,
+.slide[data-gallery-size="small"] .gallery-frame img {
+  height: 146px;
+}
+.slide[data-gallery-size="large"] .slide-gallery {
+  flex-basis: 358px;
+}
+.slide[data-gallery-size="large"] .gallery-frame,
+.slide[data-gallery-size="large"] .gallery-frame img {
+  height: 290px;
+}
+
+/* ───────────────────────── Focus: blur everything but one phrase ───────────────────────── */
+.slide.has-focus .slide-main > *:not(.focus-host),
+.slide.has-focus > .slide-figures,
+.slide.has-focus > .slide-gallery,
+.slide.has-focus .slide-source,
+.slide.has-focus .slide-points.focus-host .slide-point:not(.focus-host),
+.slide.has-focus .slide-example.focus-host .example-label,
+.slide.has-focus .is-blur {
+  filter: blur(5px);
+  opacity: 0.4;
+}
+.slide.has-focus > .slide-figures,
+.slide.has-focus .slide-main > .slide-figures,
+.slide.has-focus > .slide-gallery {
+  filter: blur(9px);
+  opacity: 0.5;
+}
+.slide.has-focus .slide-point.focus-host::before {
+  opacity: 0.3;
+}
+.slide.has-focus .slide-example.focus-host {
+  background: color-mix(in srgb, var(--ivory-deep) 45%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.slide.has-focus .is-focus {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.2em;
+}
+.slide.has-focus mark.is-focus {
+  text-decoration: none;
+}
+
+@keyframes focus-blur-in {
+  from {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+.slide.has-focus.focus-enter .slide-main > *:not(.focus-host),
+.slide.has-focus.focus-enter > .slide-figures,
+.slide.has-focus.focus-enter > .slide-gallery,
+.slide.has-focus.focus-enter .slide-source,
+.slide.has-focus.focus-enter .slide-points.focus-host .slide-point:not(.focus-host),
+.slide.has-focus.focus-enter .slide-example.focus-host .example-label,
+.slide.has-focus.focus-enter .is-blur {
+  animation: focus-blur-in 250ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide.has-focus.focus-enter * {
+    animation: none !important;
+  }
+}
+
+/* adjust_slide arrow: drawn over the slide, never blurred by a focus */
+.slide-arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 6;
+  animation: slide-arrow-in 260ms ease-out both;
+}
+.slide-arrow path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.slide-arrow-halo { display: none; }
+.slide-arrow-ink { stroke: var(--arrow-ink, #e11d48); stroke-width: 6; }
+body[data-backdrop-ink='light'] .slide-arrow-ink { stroke: var(--arrow-ink, #fbbf24); }
+.slide.is-revealing .slide-arrow { animation-delay: 1.2s; }
+@keyframes slide-arrow-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .slide-arrow { animation: none; } }

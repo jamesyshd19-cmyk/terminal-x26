@@ -1,0 +1,764 @@
+{
+  "schemaVersion": 1,
+  "id": "dev.terminalx26.oncue",
+  "version": "0.2.0",
+  "name": "OnCue",
+  "summary": "Build and steer live teaching slides by voice: new slides, highlights, a reading spotlight, data charts, undo.",
+  "publisher": {
+    "id": "terminal-x26",
+    "name": "Terminal X26 team"
+  },
+  "description": "OnCue turns a presenter's spoken cues into slides on the audience screen.\n\nIt needs the OnCue server running on this Mac (`npm start` in the terminal-x26 folder). Every change can be undone by saying \"undo\".",
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": [
+      "server.js"
+    ]
+  },
+  "permissions": [
+    {
+      "kind": "network",
+      "domains": [
+        "127.0.0.1",
+        "localhost"
+      ]
+    }
+  ],
+  "asr": {
+    "vocabulary": [
+      "OnCue",
+      "no-shows",
+      "check-ins"
+    ]
+  },
+  "tools": [
+    {
+      "name": "show_slide",
+      "title": "Show a slide",
+      "description": "STAGE RULE: the user is presenting live and can only see the slide, so never answer in speech or text; every request ends with a slide tool call, and this is the one to use when no other fits. Put a new teaching slide on the audience screen. Use this for ANY question, topic, idea or point the presenter raises while presenting, in whatever words they use: \"what is marketing?\", \"so what is the actual point of an MCP?\", \"give me an example of that\", \"explain it more simply\", \"now for experts\". Do not answer out loud. If the request needs current facts you may look them up first, but the result goes on the slide: YOU write the slide and pass it in headline, body and example. Write for the stated audience (simple words and familiar things for children, precise terms for specialists; curious adults if none was stated). Be accurate and do not include statistics, dates or quotes you are not certain of. Use images to position photos. For a change to the current slide, use edit_current_slide. Requests to change the background, move or resize text or pictures, or blur/focus part of the slide are NOT topics and never a new slide: use adjust_slide. Plain text only, no markdown.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "The question, topic or point, in the presenter's own words as spoken."
+          },
+          "headline": {
+            "type": "string",
+            "maxLength": 70,
+            "description": "The slide title: the idea as a short title or question, at most 60 characters, no trailing period."
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 260,
+            "description": "The explanation you wrote: 2 or 3 short complete sentences, at most 240 characters in total, pitched at the audience."
+          },
+          "example": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "One concrete everyday example or analogy, one sentence, at most 150 characters."
+          },
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "One photo search per position. Use both for a visual comparison. Name each exact subject, including its brand when requested.",
+            "items": {
+              "type": "object",
+              "required": [
+                "position",
+                "query"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right"
+                  ]
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The exact subject to photograph."
+                }
+              }
+            }
+          },
+          "image_queries": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "One photo by default, up to three if the presenter asks for several. Each entry is two to five plain words naming a real, photographable thing that illustrates the slide, e.g. \"lemonade stand\", \"Golden Gate Bridge\", \"honeybee on flower\". OnCue finds the photos. Omit for purely abstract ideas."
+          },
+          "audience": {
+            "type": "string",
+            "description": "Who the slide is for, if the presenter said so (e.g. \"fourth graders\", \"senior engineers\"). Omit to keep the current audience."
+          },
+          "focus": {
+            "type": "string",
+            "description": "Optional angle the presenter asked for: \"example\", \"simpler\", \"more detail\", \"steps\"."
+          }
+        },
+        "required": [
+          "topic",
+          "headline",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "edit_current_slide",
+      "title": "Edit the current slide",
+      "description": "Update the teaching slide already on screen. Use for adding, replacing or positioning pictures and revising slide wording. Keep every unspecified field. For \"add images on both sides\", supply a left and right query if known or pass image_layout: \"both_sides\" to use the two subjects on screen. Do not create a new slide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "One photo search per position. Use both for a visual comparison. Name each exact subject, including its brand when requested.",
+            "items": {
+              "type": "object",
+              "required": [
+                "position",
+                "query"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right"
+                  ]
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The exact subject to photograph."
+                }
+              }
+            }
+          },
+          "image_layout": {
+            "type": "string",
+            "enum": [
+              "both_sides"
+            ],
+            "description": "Derive two subjects from the current comparison when no explicit image queries were supplied."
+          },
+          "headline": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 70
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 260
+          },
+          "example": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "An empty string removes the example."
+          }
+        }
+      }
+    },
+    {
+      "name": "format_text",
+      "title": "Highlight or bold a phrase",
+      "description": "Highlight, bold, or clear the emphasis on an exact word or phrase that is visible on the current slide. Use when the presenter says things like \"highlight ump\", \"bold 1998\", \"make customers stand out\", \"underline that word\", \"remove the highlight from ump\". The phrase must be the exact words on the slide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phrase": {
+            "type": "string",
+            "description": "The exact word or phrase on the slide."
+          },
+          "mark": {
+            "type": "string",
+            "enum": [
+              "highlight",
+              "bold"
+            ],
+            "description": "Which emphasis. Defaults to highlight."
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "apply",
+              "clear"
+            ],
+            "description": "apply adds the emphasis, clear removes it. Defaults to apply."
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Only when the phrase appears more than once and the presenter says which one (\"the second one\"): 1 for the first, 2 for the second."
+          }
+        },
+        "required": [
+          "phrase"
+        ]
+      }
+    },
+    {
+      "name": "spotlight",
+      "title": "Reading spotlight",
+      "description": "Move a reading spotlight through the current slide one sentence at a time so the audience can follow along. Use for \"spotlight the first sentence\", \"one sentence down\", \"next sentence\", \"go back a sentence\", \"clear the spotlight\", \"show the whole paragraph again\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "string",
+            "enum": [
+              "start",
+              "next",
+              "previous",
+              "clear"
+            ],
+            "description": "start focuses the first sentence, next and previous move by one sentence, clear shows the full text again."
+          }
+        },
+        "required": [
+          "move"
+        ]
+      }
+    },
+    {
+      "name": "query_data",
+      "title": "Show a chart from the data",
+      "description": "Answer a question that needs numbers by showing a chart computed from the loaded attendance data (registrations, check-ins and no-shows by day and ticket type). Use for \"compare no-shows for free and paid tickets\", \"how many people checked in?\", \"what about Saturday only?\", \"same chart for Sunday\", \"all days again\". For a follow-up filter on the chart already showing, pass only filters. Never invent numbers yourself.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "description": "What to measure: registrations, check_ins, no_shows, no_show_rate or check_in_rate. Omit on a follow-up to keep the current one."
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "What to compare across: ticket_type or day. Omit to keep the current one."
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Values to restrict to, e.g. [\"Saturday\"] or [\"Paid\"]. Use [\"all\"] to remove filters."
+          }
+        }
+      }
+    },
+    {
+      "name": "show_chart",
+      "title": "Show a line or bar graph",
+      "description": "Draw a line or bar graph. If the presenter supplies data, pass the title, chart type, ordered labels and corresponding numeric values. Include any supplied units, source title, source URL or disclaimer. Set illustrative=true only when the presenter requests or supplies explicitly illustrative data. For a real-world graph without supplied values, pass the question for server-side OpenAI web research. Never invent measurements. On an existing graph pass just chart_type to switch types. Set annotate_spike=true to mark the largest increase, including as a follow-up on the displayed chart. Use query_data for the loaded attendance dataset.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "chart_type": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bar"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "labels": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "maxLength": 30
+            }
+          },
+          "values": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "number"
+            }
+          },
+          "source_title": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "disclaimer": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "Optional note to display below the supplied data."
+          },
+          "annotate_spike": {
+            "type": "boolean",
+            "description": "Draw an arrow to the largest positive interval change. Research a reason only when supported."
+          },
+          "illustrative": {
+            "type": "boolean",
+            "description": "Set only for explicit sample or fictional data."
+          }
+        }
+      }
+    },
+    {
+      "name": "show_diagram",
+      "title": "Draw a diagram of the idea",
+      "description": "Visualise an idea as a diagram on the audience screen. Use when the presenter describes something with a shape: steps in order (\"first you ask, then you build, then you sell\") -> flow; a loop that repeats (\"water evaporates, forms clouds, rains, and it starts again\") -> cycle; one idea with several parts or factors around it (\"marketing has four parts: product, price, place and promotion\") -> hub; two things compared (\"renting versus buying\", \"hamburgers on one side, cheeseburgers on the other\") -> versus; events in time (\"in 1998 …, then in 2007 …, and today …\") -> timeline; levels or priorities from top to bottom (\"at the top the few big customers, then …, at the base everyone else\") -> pyramid. Also use for \"draw that\", \"show how that works\", \"can we see that as a diagram\". Write short labels yourself from what was said and from accurate general knowledge of the subject. To extend the diagram that is showing, call this again with ALL its items plus the new one. For a plain ordered process you may instead pass title and steps (a list of short strings). When asked to FIND or look up a diagram of a documented process, pass only question and OnCue searches the web for a source and draws it. For a Venn comparison use kind venn with two group names and label every item: 1 for left only, 2 for right only, 0 for both. Use show_chart for measured values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 70
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "maxLength": 48
+            }
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 280
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "flow",
+              "cycle",
+              "hub",
+              "versus",
+              "timeline",
+              "pyramid",
+              "venn"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "description": "One to four words. For a timeline, the year or date."
+                },
+                "detail": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Optional few words of explanation. For a timeline, what happened."
+                },
+                "group": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2
+                  ],
+                  "description": "For versus or venn, 1 is left, 2 is right. For venn, 0 is the intersection."
+                }
+              },
+              "required": [
+                "label"
+              ]
+            },
+            "description": "Two to six parts, in order. For a pyramid, the top level first."
+          },
+          "center": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "hub (and optionally cycle) only: the idea in the middle, one to three words."
+          },
+          "groups": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string",
+              "maxLength": 28
+            },
+            "description": "versus or venn: the names of the two sides."
+          }
+        }
+      }
+    },
+    {
+      "name": "set_style",
+      "title": "Change the look of the presentation",
+      "description": "Change the visual style of the whole presentation (colours, type and layout) without changing any content. Use for \"switch to the dark style\", \"make it look more elegant\", \"use the bold one\", \"something more playful\", \"go back to the plain look\", \"try a different style\". Styles: paper (plain, light, the default), midnight (dark), bold (loud yellow poster), editorial (elegant serif magazine), fresh (green, modern, minimal), sunset (warm, colourful, playful). Use \"next\" when the presenter just wants a different one. This is for a NAMED overall look; for a specific background colour or a picture as the background (\"make the background blue\", \"a picture of mountains behind it\") use adjust_slide instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "paper",
+              "midnight",
+              "bold",
+              "editorial",
+              "fresh",
+              "sunset",
+              "next"
+            ],
+            "description": "The style to switch to, or \"next\" for the next one in the list."
+          }
+        },
+        "required": [
+          "style"
+        ]
+      }
+    },
+    {
+      "name": "adjust_slide",
+      "title": "Change how the slide looks",
+      "description": "For any request about the APPEARANCE or LAYOUT of what is already on screen: the background, where the text or the pictures sit, how big a picture is, or blurring everything except one phrase. Such a request must NEVER become a new slide and never changes the words: call this instead of show_slide. Use for \"change the background to blue\", \"make the background a picture of mountains\", \"move the text to the center\", \"center the title\", \"put that sentence in the middle\", \"move the image to the center and make it bigger\", \"make the picture smaller and put it on the left\", \"blur everything except 'people who need it'\", \"just focus on the word discover\", \"unblur it\", \"put the text back where it was\". One call can change several things at once (image_position and image_size together). For \"move the text to the center / the middle\" pass both text_align \"center\" and text_position \"middle\". \"Unblur\", \"stop focusing\" -> focus \"none\". \"Put it back\", \"back to normal\" -> reset true. How it differs from the other tools: a named overall look (\"dark style\", \"more elegant\") -> set_style, but a specific colour or a picture for the background -> here; highlight or bold a word -> format_text; reading sentence by sentence -> spotlight, but \"blur everything except ...\" or \"focus on just ...\" -> focus here; adding a new picture to the slide -> add_image, moving or resizing the ones already there -> here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "background": {
+            "type": "string",
+            "description": "A background colour for the whole presentation: \"blue\", \"dark green\", \"navy\", \"light grey\", \"black\", or a hex code such as \"#102030\". \"default\" goes back to the style's own background."
+          },
+          "background_image": {
+            "type": "string",
+            "description": "A photo to put behind the whole presentation: two to six plain words naming a real, photographable scene, e.g. \"mountains at sunset\". OnCue finds the photo."
+          },
+          "text_align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ],
+            "description": "Horizontal alignment of the text."
+          },
+          "text_position": {
+            "type": "string",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "description": "Where the text sits vertically on the slide."
+          },
+          "text_part": {
+            "type": "string",
+            "description": "Which text text_align applies to: \"all\" (default), \"headline\" (the title), \"body\", \"points\", \"example\", or an exact phrase on the slide (its block is aligned)."
+          },
+          "image_position": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "center",
+              "top",
+              "bottom"
+            ],
+            "description": "Where the slide's photo or photos sit. center makes the photo the main visual with the title above it."
+          },
+          "image_size": {
+            "type": "string",
+            "enum": [
+              "small",
+              "medium",
+              "large",
+              "bigger",
+              "smaller"
+            ],
+            "description": "How big the photos are. bigger and smaller move one step from the current size."
+          },
+          "image_which": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "Only to resize ONE photo when the slide has several: 1 is the first. Omit to change them all together."
+          },
+          "focus": {
+            "type": "string",
+            "description": "The exact word or phrase on the slide to keep sharp while everything else is blurred and dimmed. \"none\" removes the blur."
+          },
+          "arrow": {
+            "type": "string",
+            "description": "Draw an arrow on the slide pointing at this: an exact word or phrase on the slide, or \"title\", or \"picture\". \"none\" removes the arrow. Use for \"add an arrow pointing at discover\", \"draw an arrow to the picture\", \"make an arrow at the title\"."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "true removes every adjustment on this slide and the background."
+          }
+        }
+      }
+    },
+    {
+      "name": "add_point",
+      "title": "Add a point to the slide",
+      "description": "Add one short line of text to the slide that is showing, capturing the point the presenter just made about it. Use while the presenter keeps talking about the current subject and says something worth seeing: a reason, a fact, a step, a takeaway (\"and the big thing is that it is simpler\", \"it also costs less to make\", \"the first step is to ask people what they want\"). Write the point in 3 to 10 plain words taken from what they said; do not add facts or numbers they did not say.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 90,
+            "description": "The point as a short line, 3 to 10 words, no trailing period."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "add_image",
+      "title": "Add photos to the slide",
+      "description": "Add one to three photos to the slide that is showing now, without changing its text. Use for \"add a picture of a lemonade stand\", \"put a photo of the CN Tower on this\", \"add three images\", \"show me what that looks like\". If the presenter does not name subjects (\"add three random images\"), choose concrete, photographable subjects that fit the current slide. For an explicit request to generate an original image, supply generate_prompt instead of queries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "generate_prompt": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Generate one original illustration only when explicitly requested."
+          },
+          "queries": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "One entry per photo: two to five plain words naming a real, photographable thing."
+          }
+        }
+      }
+    },
+    {
+      "name": "quick_stat",
+      "title": "Look up a quick statistic",
+      "description": "Look up ONE real-world number on the web and put it on screen with its source. Use when the presenter asks for a fact or figure that is NOT in the attendance data: \"add a statistic on teen screen time\", \"how many people live in Canada?\", \"what share of startups fail?\", \"how tall is the CN Tower?\". Pass the question as spoken. Never supply the number yourself; OnCue looks it up and cites the source. The figure is added to the lesson slide that is showing; set placement to \"new\" only if the presenter asks for a separate slide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "The question to answer with one number, as the presenter asked it."
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "slide",
+              "new"
+            ],
+            "description": "slide (default) adds the figure to the current lesson slide; new makes a separate big-figure slide."
+          }
+        },
+        "required": [
+          "question"
+        ]
+      }
+    },
+    {
+      "name": "undo",
+      "title": "Undo the last slide change",
+      "description": "Undo the most recent change to the audience slide. Use for \"undo\", \"undo that\", \"go back\", \"that was wrong, take it back\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "resume",
+      "title": "Back to the lesson",
+      "description": "Return to the lesson slide that was showing before a chart or data question, with its highlights intact. Use for \"back to the lesson\", \"back to where we were\", \"return to my slide\", \"let's continue\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "control_deck",
+      "title": "Control the Studio deck",
+      "description": "Edit the paired Studio deck. Use one-based slide numbers and one-based element numbers (back to front). Omit slide or element to use the current selection. Delete numbered slides together with delete_slides and slides, e.g. [3,4]. Move a slide to its final number with to. Add or duplicate after the given slide. edit_element changes the supplied geometry (960 × 540), text, font_size, bold or hex fill together. File actions prompt the presenter to click in Studio. Actions with their arguments (? means optional): delete_slides(slides); delete_slide(slide?); add_slide(layout?, slide?); duplicate_slide(slide?); move_slide(slide?, to); select_slide(slide); navigate(direction); rename_deck(title); set_theme(slide?, theme); insert_text(slide?, text?); insert_shape(slide?, shape); select_element(slide?, element); deselect(); edit_element(slide?, element?, x?, y?, w?, h?, text?, font_size?, bold?, fill?); move_layer(slide?, element?, layer); delete_element(slide?, element?); undo(); redo(); present(); exit_presentation(); follow_voice(enabled); upload_image(); import_json(); export_json(); export_pptx(); export_pdf(); print().",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "delete_slides",
+              "delete_slide",
+              "add_slide",
+              "duplicate_slide",
+              "move_slide",
+              "select_slide",
+              "navigate",
+              "rename_deck",
+              "set_theme",
+              "insert_text",
+              "insert_shape",
+              "select_element",
+              "deselect",
+              "edit_element",
+              "move_layer",
+              "delete_element",
+              "undo",
+              "redo",
+              "present",
+              "exit_presentation",
+              "follow_voice",
+              "upload_image",
+              "import_json",
+              "export_json",
+              "export_pptx",
+              "export_pdf",
+              "print"
+            ]
+          },
+          "slide": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "element": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "slides": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "minItems": 1,
+            "maxItems": 128,
+            "uniqueItems": true
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 12000
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "title",
+              "split",
+              "quote",
+              "blank"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "ink",
+              "paper",
+              "clay",
+              "moss"
+            ]
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "rect",
+              "ellipse"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "previous",
+              "next"
+            ]
+          },
+          "layer": {
+            "type": "string",
+            "enum": [
+              "forward",
+              "backward"
+            ]
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 960
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 540
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 960
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 540
+          },
+          "font_size": {
+            "type": "number",
+            "minimum": 4,
+            "maximum": 300
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "fill": {
+            "type": "string",
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ]
+}

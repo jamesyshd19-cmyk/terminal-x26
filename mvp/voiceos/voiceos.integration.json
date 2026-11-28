@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "id": "com.oncue.presentation",
+  "version": "0.1.0",
+  "name": "OnCue",
+  "summary": "Show and edit audience-tailored presentation slides by voice.",
+  "publisher": {
+    "id": "oncue",
+    "name": "OnCue"
+  },
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": [
+      "server.mjs"
+    ]
+  },
+  "permissions": [
+    {
+      "kind": "network",
+      "domains": [
+        "127.0.0.1"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "show_slide",
+      "title": "Show a slide in OnCue",
+      "description": "Use when the presenter deliberately asks OnCue to show a slide, teach a topic, give a follow-up example, or adapt an explanation to a different audience. Compose the actual slide from the speaker’s topic, even when it is new. Explain the idea in words suited to the requested audience. Carry the topic and audience forward from the conversation for follow-ups. Publish one complete slide per request.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "A short, specific headline for the point being made. Maximum 100 characters.",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "body": {
+            "type": "string",
+            "description": "Write a concise, factual explanation of how or why the concept works. Choose vocabulary and depth for this audience; supply complete sentences ready to project. Maximum 480 characters.",
+            "minLength": 1,
+            "maxLength": 480
+          },
+          "example": {
+            "type": "string",
+            "description": "A concrete illustration that makes the explanation easier to understand. Include one when the presenter asks for an example. Use the current topic and audience. Maximum 260 characters.",
+            "minLength": 1,
+            "maxLength": 260
+          },
+          "audience": {
+            "type": "string",
+            "description": "The audience the presenter named, or the audience established earlier. If unspecified, use a general audience. Maximum 80 characters.",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "audience"
+        ],
+        "additionalProperties": false
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Show a slide in OnCue",
+          "children": [
+            {
+              "type": "textField",
+              "label": "Title",
+              "bind": "{{title}}",
+              "required": true
+            },
+            {
+              "type": "textField",
+              "label": "Explanation",
+              "bind": "{{body}}",
+              "multiline": true,
+              "required": true
+            },
+            {
+              "type": "textField",
+              "label": "Example",
+              "bind": "{{example}}",
+              "multiline": true
+            },
+            {
+              "type": "textField",
+              "label": "Audience",
+              "bind": "{{audience}}",
+              "required": true
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Show slide",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "format_text",
+      "title": "Format slide text",
+      "description": "Use when the presenter asks to highlight or bold an exact phrase on the current OnCue slide. Supply the words as shown. Include an occurrence only when the presenter specifies which matching phrase to change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "phrase": {
+            "type": "string",
+            "description": "The exact words to mark on the current slide.",
+            "minLength": 1
+          },
+          "mark": {
+            "type": "string",
+            "enum": [
+              "highlight",
+              "bold"
+            ],
+            "description": "The requested emphasis."
+          },
+          "occurrence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional one-based occurrence among matches in reading order."
+          }
+        },
+        "required": [
+          "phrase",
+          "mark"
+        ],
+        "additionalProperties": false
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Format slide text",
+          "children": [
+            {
+              "type": "textField",
+              "label": "Exact phrase",
+              "bind": "{{phrase}}",
+              "required": true
+            },
+            {
+              "type": "select",
+              "label": "Emphasis",
+              "bind": "{{mark}}",
+              "options": [
+                {
+                  "label": "Highlight",
+                  "value": "highlight"
+                },
+                {
+                  "label": "Bold",
+                  "value": "bold"
+                }
+              ]
+            },
+            {
+              "type": "textField",
+              "label": "Occurrence (optional)",
+              "bind": "{{occurrence}}"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Apply",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "undo",
+      "title": "Undo the last OnCue change",
+      "description": "Use when the presenter deliberately asks to undo the most recent accepted OnCue presentation change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Undo the last OnCue change",
+          "children": [
+            {
+              "type": "text",
+              "text": "Restore the presentation to its state before the last accepted change?"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Undo",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+day,ticket_type,registrations,check_ins
+Saturday,Free,100,60
+Saturday,Paid,80,72
+Sunday,Free,50,45
+Sunday,Paid,20,18

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OnCue chart rehearsal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f6f5f0; color: #161d1a; font: 16px system-ui, sans-serif; }
+    main { width: min(1280px, 100%); margin: auto; padding: clamp(16px, 4vw, 56px); }
+    h1 { margin: 0 0 24px; font-size: 24px; }
+    .workspace { display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 28px; align-items: start; }
+    form { display: grid; gap: 15px; }
+    label { display: grid; gap: 6px; font-weight: 600; }
+    label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 8px; }
+    input:not([type=checkbox]), select, textarea, button {
+      padding: 9px 11px; border: 1px solid #909b93; border-radius: 8px;
+      background: white; color: inherit; font: inherit; width: 100%;
+    }
+    textarea { font-family: ui-monospace, monospace; resize: vertical; }
+    button { background: #145342; border-color: #145342; color: white; cursor: pointer; font-weight: 600; }
+    small { font-weight: 400; }
+    [role=alert] { color: #932b31; margin: 0; }
+    article { padding: clamp(16px, 3vw, 36px); background: white; border: 1px solid #dedfd9; border-radius: 14px; }
+    h2 { margin: 0 0 16px; font-size: clamp(24px, 3.6vw, 48px); line-height: 1.14; overflow-wrap: anywhere; }
+    canvas { display: block; width: 100%; height: auto; }
+    footer { margin-top: 7px; font-size: clamp(14px, 1.6vw, 19px); color: #3a4d43; overflow-wrap: anywhere; }
+    footer p { margin: 6px 0 0; }
+    @media (max-width: 760px) { .workspace { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>OnCue chart rehearsal</h1>
+  <div class="workspace">
+    <form id="chart-form">
+      <label>Slide title <input name="title" value="Bee population demo" maxlength="100" required></label>
+      <label>Chart type
+        <select name="kind"><option value="line">Line</option><option value="bar">Bar</option></select>
+      </label>
+      <label>Year and value <small>One year,value pair per line.</small>
+        <textarea aria-label="Year and value" name="rows" rows="5" required>2021,10
+2022,14
+2023,11
+2024,17</textarea>
+      </label>
+      <label>Data source <input name="source" maxlength="180"></label>
+      <label><input type="checkbox" name="illustrative" checked> Illustrative data</label>
+      <button type="submit">Show chart</button>
+      <p id="error" role="alert" hidden></p>
+    </form>
+    <article aria-labelledby="slide-title">
+      <h2 id="slide-title"></h2>
+      <canvas id="chart" role="img" width="900" height="410"></canvas>
+      <footer>
+        <p id="source" hidden></p>
+        <p id="disclaimer" hidden>Illustrative data only, not measured population estimates.</p>
+      </footer>
+    </article>
+  </div>
+</main>
+<script>
+  const form = document.querySelector('#chart-form');
+  const chart = document.querySelector('#chart');
+  const context = chart.getContext('2d');
+  const title = document.querySelector('#slide-title');
+  const source = document.querySelector('#source');
+  const disclaimer = document.querySelector('#disclaimer');
+  const error = document.querySelector('#error');
+  const numbers = new Intl.NumberFormat('en', { maximumSignificantDigits: 4, notation: 'compact' });
+
+  function parsePoints(input) {
+    const rows = input.trim().split(/\r?\n/);
+    if (rows.length > 12) throw new Error('Enter up to 12 year and value pairs for this rehearsal.');
+    return rows.map((row, index) => {
+      const columns = row.split(',').map(part => part.trim());
+      const [label, raw] = columns;
+      const value = Number(raw);
+      if (columns.length !== 2 || !label || !raw || !Number.isFinite(value)) {
+        throw new Error(`Row ${index + 1} needs a year and a finite number separated by a comma.`);
+      }
+      return { label, value };
+    });
+  }
+
+  function draw(points, kind) {
+    const inset = { left: 104, right: 28, top: 24, bottom: 60 };
+    const floor = chart.height - inset.bottom;
+    const width = chart.width - inset.left - inset.right;
+    const band = width / points.length;
+    const values = points.map(point => point.value);
+    const scale = Math.max(...values.map(Math.abs)) || 1;
+    const ratios = values.map(value => value / scale);
+    const low = Math.min(0, ...ratios);
+    const maximum = Math.max(0, ...ratios);
+    const high = maximum === low ? 1 : maximum;
+    const x = index => inset.left + band * (index + 0.5);
+    const y = ratio => floor - ((ratio - low) / (high - low)) * (floor - inset.top);
+    const ticks = [...new Set([low, low + (high - low) / 2, 0, high])].sort((a, b) => a - b);
+
+    context.clearRect(0, 0, chart.width, chart.height);
+    context.font = '26px system-ui';
+    context.textBaseline = 'middle';
+    context.fillStyle = '#46554c';
+    context.textAlign = 'right';
+    for (const tick of ticks) {
+      const height = y(tick);
+      context.strokeStyle = tick === 0 ? '#7b8a80' : '#d8ded8';
+      context.lineWidth = tick === 0 ? 2 : 1;
+      context.beginPath();
+      context.moveTo(inset.left, height);
+      context.lineTo(chart.width - inset.right, height);
+      context.stroke();
+      context.fillText(numbers.format(tick * scale), inset.left - 12, height, inset.left - 16);
+    }
+    context.textAlign = 'center';
+    points.forEach((point, index) => context.fillText(point.label, x(index), floor + 31, band - 8));
+
+    context.fillStyle = context.strokeStyle = '#145342';
+    if (kind === 'bar') {
+      const barWidth = Math.min(74, band * 0.54);
+      const baseline = y(0);
+      ratios.forEach((ratio, index) => {
+        const edge = y(ratio);
+        context.fillRect(x(index) - barWidth / 2, Math.min(edge, baseline), barWidth, Math.abs(baseline - edge));
+      });
+    } else {
+      context.lineWidth = 5;
+      context.lineJoin = 'round';
+      context.beginPath();
+      context.moveTo(x(0), y(ratios[0]));
+      ratios.slice(1).forEach((ratio, index) => context.lineTo(x(index + 1), y(ratio)));
+      context.stroke();
+      ratios.forEach((ratio, index) => {
+        context.beginPath();
+        context.arc(x(index), y(ratio), 7, 0, Math.PI * 2);
+        context.fill();
+      });
+    }
+  }
+
+  function update(event) {
+    event?.preventDefault();
+    const data = new FormData(form);
+    const heading = data.get('title').trim();
+    let points;
+    try {
+      if (!heading) throw new Error('Enter a slide title.');
+      points = parsePoints(data.get('rows'));
+    } catch (problem) {
+      error.textContent = problem.message;
+      error.hidden = false;
+      return;
+    }
+    const kind = data.get('kind');
+    const labels = points.map(({ label, value }) => `${label}: ${value}`);
+    draw(points, kind);
+    chart.setAttribute('aria-label', `${kind} chart. ${labels.join(', ')}.`);
+    title.textContent = heading;
+    source.textContent = data.get('source').trim();
+    source.hidden = !source.textContent;
+    disclaimer.hidden = !data.has('illustrative');
+    error.hidden = true;
+  }
+
+  form.addEventListener('submit', update);
+  update();
+</script>
+</body>
+</html>

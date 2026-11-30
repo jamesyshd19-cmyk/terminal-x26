@@ -6,6 +6,11 @@ For example, ask **“Compare no-shows for free and paid tickets.”** The bundl
 
 [Quick start](#quick-start) · [Five live-reader features](#aryans-five-live-reader-features) · [Rehearsal script](#a-short-rehearsal)
 
+## Contributors
+
+- [Aryan](https://github.com/AryanIshani) built the live reader and chart tools and wrote the [bee presentation rehearsal](qa/bee-presentation.md).
+- [Zain](https://github.com/zainmakim0-dot) built the VoiceOS integration and session engine and wrote the [VoiceOS slide editing reference](docs/VOICEOS-SLIDE-EDITS.md).
+
 ## Quick start
 
 Use **Node.js 20 or later** on the computer that will present. The application has no third-party npm runtime dependencies. Keep a new checkout separate from any teammate’s unpublished work.
